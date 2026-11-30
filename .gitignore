@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+.env.*
+test-pay.ts
+*.pem
+*.key
+.DS_Store

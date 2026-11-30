@@ -1,0 +1,22 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "jp-micro-api",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"routes": [
+		{
+			"pattern": "jp-gateway.dev",
+			"custom_domain": true
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "jp_gateway_db",
+			"database_name": "jp-gateway-db",
+			"database_id": "6c22e66e-e767-46c1-8948-209992a5e6eb"
+		}
+	]
+}
