@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jp-gateway/jp-gateway",
+  "title": "JP Gateway",
+  "description": "Deterministic Japan data & x402 hub: Wareki, business days, JMA quakes, invoices, addresses.",
+  "websiteUrl": "https://jp-gateway.dev",
+  "repository": {
+    "url": "https://github.com/jp-gateway/jp-gateway",
+    "source": "github",
+    "id": "1477619699"
+  },
+  "version": "1.0.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://jp-gateway.dev/mcp"
+    }
+  ]
+}
