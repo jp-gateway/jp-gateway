@@ -2,6 +2,8 @@ import type { Context } from "hono";
 
 export type AppBindings = {
   RECEIPT_SIGNING_SECRET?: string;
+  CDP_API_KEY_ID?: string;
+  CDP_API_KEY_SECRET?: string;
   jp_gateway_db: D1Database;
 };
 

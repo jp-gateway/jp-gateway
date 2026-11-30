@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import { cors } from "hono/cors";
 import { paymentMiddleware } from "x402-hono";
+import { createFacilitatorConfig } from "@coinbase/x402";
 import { gatewayJson, type AppBindings } from "./lib/gateway";
 import { analyzeJapanBusinessDay } from "./lib/jp-calendar";
 import { fetchLatestJapanQuakes } from "./lib/jma";
@@ -13,8 +14,8 @@ const app = new Hono<{ Bindings: AppBindings }>();
 
 // 売上受取用アドレス（アドレス1：公開アドレス）
 const PAY_TO_ADDRESS = "0x970aD928729E886463c129F8f85bdBf855DedC6A";
-// Step 5で本番移行時に "base" へ切り替え
-const NETWORK = "base-sepolia" as const;
+// Base Mainnet（本番USDC決済）
+const NETWORK = "base" as const;
 
 // 1. 現代最高水準のHTTPセキュリティヘッダー＆CORS保護（MCP対応ヘッダー含む）
 app.use(
@@ -46,11 +47,8 @@ app.use("*", async (c, next) => {
   await next();
 });
 
-// 3. x402 自動課金ミドルウェア（売場一覧）
-app.use(
-  paymentMiddleware(
-    PAY_TO_ADDRESS,
-    {
+// 3. x402 自動課金ミドルウェア（Base Mainnet / Coinbase CDP Facilitator）
+const PAID_ROUTES = {
       "GET /paid/ping": {
         price: "$0.01",
         network: NETWORK,
@@ -83,12 +81,30 @@ app.use(
             "Verify and normalize Japanese postal codes & addresses into JIS/ISO-3166-2 codes, full-width Kana, and international English shipping label format (FedEx/DHL/Shopify ready).",
         },
       },
-    },
-    {
-      url: "https://x402.org/facilitator",
+    };
+
+let cachedPaymentMiddleware: ReturnType<typeof paymentMiddleware> | null = null;
+
+app.use("/paid/*", async (c, next) => {
+  if (!cachedPaymentMiddleware) {
+    if (!c.env.CDP_API_KEY_ID || !c.env.CDP_API_KEY_SECRET) {
+      return c.json(
+        { ok: false, error: "Payment facilitator credentials are not configured." },
+        503
+      );
     }
-  )
-);
+    const cdpFacilitator = createFacilitatorConfig(
+      c.env.CDP_API_KEY_ID,
+      c.env.CDP_API_KEY_SECRET
+    );
+    cachedPaymentMiddleware = paymentMiddleware(
+      PAY_TO_ADDRESS,
+      PAID_ROUTES,
+      cdpFacilitator as Parameters<typeof paymentMiddleware>[2]
+    );
+  }
+  return cachedPaymentMiddleware(c, next);
+});
 
 // 【玄関トップ】AI・開発者向けマニフェスト
 app.get("/", (c) => {
