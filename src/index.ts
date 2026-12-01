@@ -1,8 +1,12 @@
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import { cors } from "hono/cors";
-import { paymentMiddleware } from "x402-hono";
+import { paymentMiddleware, x402ResourceServer } from "@x402/hono";
+import { HTTPFacilitatorClient } from "@x402/core/server";
+import { ExactEvmScheme } from "@x402/evm/exact/server";
+import { declareDiscoveryExtension, bazaarResourceServerExtension } from "@x402/extensions/bazaar";
 import { createFacilitatorConfig } from "@coinbase/x402";
+import { OPENAPI_SPEC } from "./lib/openapi";
 import { gatewayJson, type AppBindings } from "./lib/gateway";
 import { analyzeJapanBusinessDay } from "./lib/jp-calendar";
 import { fetchLatestJapanQuakes } from "./lib/jma";
@@ -16,6 +20,7 @@ const app = new Hono<{ Bindings: AppBindings }>();
 const PAY_TO_ADDRESS = "0x970aD928729E886463c129F8f85bdBf855DedC6A";
 // Base Mainnet（本番USDC決済）
 const NETWORK = "base" as const;
+const X402_V2_NETWORK = "eip155:8453" as const;
 
 // 1. 現代最高水準のHTTPセキュリティヘッダー＆CORS保護（MCP対応ヘッダー含む）
 app.use(
@@ -29,8 +34,8 @@ app.use(
   cors({
     origin: "*",
     allowMethods: ["GET", "POST", "OPTIONS"],
-    allowHeaders: ["Content-Type", "X-PAYMENT", "Authorization", "Mcp-Session-Id", "MCP-Protocol-Version"],
-    exposeHeaders: ["X-PAYMENT-RESPONSE", "Mcp-Session-Id"],
+    allowHeaders: ["Content-Type", "PAYMENT-SIGNATURE", "X-PAYMENT", "Authorization", "Mcp-Session-Id", "MCP-Protocol-Version"],
+    exposeHeaders: ["PAYMENT-REQUIRED", "PAYMENT-RESPONSE", "X-PAYMENT-RESPONSE", "Mcp-Session-Id"],
     maxAge: 86400,
   })
 );
@@ -47,41 +52,199 @@ app.use("*", async (c, next) => {
   await next();
 });
 
-// 3. x402 自動課金ミドルウェア（Base Mainnet / Coinbase CDP Facilitator）
+// 3. x402 v2 自動課金ミドルウェア（Base Mainnet eip155:8453 / Coinbase CDP + Bazaar Discovery）
 const PAID_ROUTES = {
-      "GET /paid/ping": {
-        price: "$0.01",
-        network: NETWORK,
-        config: {
-          description:
-            "Paid connectivity and HMAC-SHA256 cryptographic audit-receipt verification on jp-gateway.dev.",
+  "GET /paid/ping": {
+    accepts: {
+      scheme: "exact",
+      price: "$0.01",
+      network: X402_V2_NETWORK,
+      payTo: PAY_TO_ADDRESS,
+    },
+    description:
+      "Paid connectivity and HMAC-SHA256 cryptographic audit-receipt verification on jp-gateway.dev.",
+    mimeType: "application/json",
+    extensions: {
+      ...declareDiscoveryExtension({
+        input: { compact: "1" },
+        inputSchema: {
+          properties: {
+            compact: { type: "string", enum: ["1"], description: "Set to 1 to reduce output tokens" },
+          },
         },
-      },
-      "GET /paid/disaster/latest": {
-        price: "$0.03",
-        network: NETWORK,
-        config: {
-          description:
-            "Real-time Japan Meteorological Agency (JMA) earthquake feed normalized to English JSON with coordinates, Shindo intensity, and supply-chain alert level.",
+        output: {
+          example: {
+            ok: true,
+            data: { paid_verified: true, message: "x402 payment verified on jp-gateway.dev" },
+          },
+          schema: {
+            properties: {
+              ok: { type: "boolean" },
+              data: {
+                type: "object",
+                properties: {
+                  paid_verified: { type: "boolean" },
+                  message: { type: "string" },
+                },
+              },
+            },
+            required: ["ok", "data"],
+          },
         },
-      },
-      "POST /paid/invoice/verify": {
-        price: "$0.05",
-        network: NETWORK,
-        config: {
-          description:
-            "Deterministic Japanese Qualified Invoice (インボイス制度) validator: verifies T+13-digit registration number check digit, legal fields, and exact 10%/8% consumption tax rounding once per rate.",
+      }),
+    },
+  },
+  "GET /paid/disaster/latest": {
+    accepts: {
+      scheme: "exact",
+      price: "$0.03",
+      network: X402_V2_NETWORK,
+      payTo: PAY_TO_ADDRESS,
+    },
+    description:
+      "Real-time Japan Meteorological Agency (JMA) earthquake feed normalized to English JSON with coordinates, Shindo intensity, and supply-chain alert level.",
+    mimeType: "application/json",
+    extensions: {
+      ...declareDiscoveryExtension({
+        input: { limit: "5", min_magnitude: "0" },
+        inputSchema: {
+          properties: {
+            limit: { type: "string", description: "Number of recent earthquakes to return (1-20)" },
+            min_magnitude: { type: "string", description: "Minimum magnitude filter (0-10)" },
+            compact: { type: "string", enum: ["1"], description: "Set to 1 to reduce output tokens" },
+          },
         },
-      },
-      "GET /paid/address/normalize": {
-        price: "$0.02",
-        network: NETWORK,
-        config: {
-          description:
-            "Verify and normalize Japanese postal codes & addresses into JIS/ISO-3166-2 codes, full-width Kana, and international English shipping label format (FedEx/DHL/Shopify ready).",
+        output: {
+          example: {
+            ok: true,
+            data: {
+              overall_alert_level: "normal",
+              agent_action_hint: "NORMAL: No significant recent seismic disruption detected.",
+              count: 5,
+              cache_hit: true,
+              earthquakes: [],
+            },
+          },
+          schema: {
+            properties: {
+              ok: { type: "boolean" },
+              data: {
+                type: "object",
+                properties: {
+                  overall_alert_level: { type: "string", enum: ["normal", "elevated", "high", "critical"] },
+                  agent_action_hint: { type: "string" },
+                  count: { type: "integer" },
+                  cache_hit: { type: "boolean" },
+                  earthquakes: { type: "array", items: { type: "object" } },
+                },
+              },
+            },
+            required: ["ok", "data"],
+          },
         },
-      },
-    };
+      }),
+    },
+  },
+  "POST /paid/invoice/verify": {
+    accepts: {
+      scheme: "exact",
+      price: "$0.05",
+      network: X402_V2_NETWORK,
+      payTo: PAY_TO_ADDRESS,
+    },
+    description:
+      "Deterministic Japanese Qualified Invoice (インボイス制度) validator: verifies T+13-digit registration number check digit, legal fields, and exact 10%/8% consumption tax rounding once per rate.",
+    mimeType: "application/json",
+    extensions: {
+      ...declareDiscoveryExtension({
+        bodyType: "json",
+        input: {
+          registration_number: "T1000012010001",
+          issuer_name: "Example Japan KK",
+          transaction_date: "2026-12-01",
+          tax_included: false,
+          rounding: "floor",
+          items: [{ description: "API Service", amount_jpy: 10000, tax_rate: 10 }],
+        },
+        inputSchema: {
+          properties: {
+            registration_number: { type: "string", description: "T + 13-digit NTA issuer number" },
+            issuer_name: { type: "string" },
+            recipient_name: { type: "string" },
+            transaction_date: { type: "string", description: "YYYY-MM-DD" },
+            simplified_invoice: { type: "boolean" },
+            tax_included: { type: "boolean" },
+            rounding: { type: "string", enum: ["floor", "round", "ceil"] },
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  description: { type: "string" },
+                  amount_jpy: { type: "number" },
+                  tax_rate: { type: "integer", enum: [10, 8, 0] },
+                  reduced_rate_marked: { type: "boolean" },
+                },
+                required: ["description", "amount_jpy", "tax_rate"],
+              },
+            },
+          },
+          required: ["registration_number", "items"],
+        },
+        output: {
+          example: {
+            ok: true,
+            data: { valid: true, registration_number_valid: true, total_jpy: 11000 },
+          },
+          schema: {
+            properties: {
+              ok: { type: "boolean" },
+              data: { type: "object" },
+            },
+            required: ["ok", "data"],
+          },
+        },
+      }),
+    },
+  },
+  "GET /paid/address/normalize": {
+    accepts: {
+      scheme: "exact",
+      price: "$0.02",
+      network: X402_V2_NETWORK,
+      payTo: PAY_TO_ADDRESS,
+    },
+    description:
+      "Verify and normalize Japanese postal codes & addresses into JIS/ISO-3166-2 codes, full-width Kana, and international English shipping label format (FedEx/DHL/Shopify ready).",
+    mimeType: "application/json",
+    extensions: {
+      ...declareDiscoveryExtension({
+        input: { postal_code: "100-0001", street: "1-1" },
+        inputSchema: {
+          properties: {
+            postal_code: { type: "string", description: "7-digit Japanese postal code (e.g. 100-0001)" },
+            street: { type: "string", description: "Optional street / chome-banchi-go" },
+            compact: { type: "string", enum: ["1"], description: "Set to 1 to reduce output tokens" },
+          },
+          required: ["postal_code"],
+        },
+        output: {
+          example: {
+            ok: true,
+            data: { valid: true, postal_code: "100-0001", prefecture_en: "Tokyo", city_en: "Chiyoda-ku" },
+          },
+          schema: {
+            properties: {
+              ok: { type: "boolean" },
+              data: { type: "object" },
+            },
+            required: ["ok", "data"],
+          },
+        },
+      }),
+    },
+  },
+};
 
 let cachedPaymentMiddleware: ReturnType<typeof paymentMiddleware> | null = null;
 
@@ -93,17 +256,26 @@ app.use("/paid/*", async (c, next) => {
         503
       );
     }
-    const cdpFacilitator = createFacilitatorConfig(
+    const cdpConfig = createFacilitatorConfig(
       c.env.CDP_API_KEY_ID,
       c.env.CDP_API_KEY_SECRET
     );
-    cachedPaymentMiddleware = paymentMiddleware(
-      PAY_TO_ADDRESS,
-      PAID_ROUTES,
-      cdpFacilitator as Parameters<typeof paymentMiddleware>[2]
-    );
+    const facilitatorClient = new HTTPFacilitatorClient(cdpConfig);
+    const resourceServer = new x402ResourceServer(facilitatorClient)
+      .register(X402_V2_NETWORK, new ExactEvmScheme())
+      .registerExtension(bazaarResourceServerExtension);
+    cachedPaymentMiddleware = paymentMiddleware(PAID_ROUTES, resourceServer);
   }
   return cachedPaymentMiddleware(c, next);
+});
+
+const FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f172a"/><circle cx="32" cy="32" r="16" fill="#dc2626"/></svg>';
+app.get("/favicon.ico", (c) => c.body(FAVICON_SVG, 200, { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" }));
+app.get("/favicon.svg", (c) => c.body(FAVICON_SVG, 200, { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" }));
+
+// OpenAPI 3.1.0 Discovery Document (x402scan & AI Agent Auto-Discovery)
+app.get("/openapi.json", (c) => {
+  return c.json(OPENAPI_SPEC);
 });
 
 // 【玄関トップ】AI・開発者向けマニフェスト

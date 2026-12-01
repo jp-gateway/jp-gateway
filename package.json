@@ -8,10 +8,13 @@
   },
   "dependencies": {
     "@coinbase/x402": "^2.1.0",
+    "@x402/core": "^2.32.0",
+    "@x402/evm": "^2.32.0",
+    "@x402/extensions": "^2.32.0",
+    "@x402/fetch": "^2.32.0",
+    "@x402/hono": "^2.32.0",
     "hono": "^4.13.16",
-    "viem": "^2.58.8",
-    "x402-fetch": "^1.2.0",
-    "x402-hono": "^1.2.0"
+    "viem": "^2.58.8"
   },
   "devDependencies": {
     "wrangler": "^4.110.0"
