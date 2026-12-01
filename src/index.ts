@@ -331,6 +331,13 @@ app.get("/.well-known/mcp.json", (c) => {
 });
 
 // 【Remote MCPサーバー】Streamable HTTP JSON-RPC 2.0
+const GLAMA_CLAIM = {
+  $schema: "https://glama.ai/mcp/schemas/connector.json",
+  claim: "glama_claim_OU06QhyRjLC49j0XOvis1_7Mcs3EgQ_i",
+};
+app.get("/mcp/.well-known/glama.json", (c) => c.json(GLAMA_CLAIM));
+app.get("/.well-known/glama.json", (c) => c.json(GLAMA_CLAIM));
+
 app.get("/mcp", (c) => {
   return gatewayJson(
     c,
