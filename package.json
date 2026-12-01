@@ -18,5 +18,7 @@
   },
   "devDependencies": {
     "wrangler": "^4.110.0"
-  }
+  },
+  "description": "Deterministic Japan data & x402 hub: Wareki, business days, JMA quakes, invoices, addresses.",
+  "version": "1.0.0"
 }
