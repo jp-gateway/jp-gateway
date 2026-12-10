@@ -1,86 +1,101 @@
 # JP Gateway (`jp-gateway.dev`)
 
-**Deterministic Japan Data, Verification & Execution Gateway for AI Agents.**
+**Official Japanese Public-Registry & Compliance Data Hub for AI Agents — Pay-Per-Call via x402 v2 (Base Mainnet USDC) & Remote MCP.**
 
-Zero-hallucination Japanese legal, fiscal, postal, and real-time disaster intelligence delivered via **Remote MCP** and **x402 (pay-per-request USDC on Base)**—with zero account signup, zero API keys, and cryptographic audit receipts on every call.
+No account signup. No Japanese-language government API application. No API keys. Every paid response includes a cryptographic **HMAC-SHA256 `audit_receipt`** binding the payload to official Japanese primary sources (METI gBizINFO, Japan Meteorological Agency, Japanese statutory calendars & tax rules).
 
-- **Production Gateway:** `https://jp-gateway.dev`
+- **Live Gateway:** `https://jp-gateway.dev`
 - **Remote MCP Endpoint:** `https://jp-gateway.dev/mcp` (Streamable HTTP / JSON-RPC 2.0)
-- **MCP Discovery Manifest:** `https://jp-gateway.dev/.well-known/mcp.json`
 - **LLM Catalog:** `https://jp-gateway.dev/llms.txt`
+- **OpenAPI 3.1 Spec:** `https://jp-gateway.dev/openapi.json`
+- **Agent Skills Discovery:** `https://jp-gateway.dev/skill.md` & `/.well-known/agent-skills/index.json`
+- **Pricing Manifest:** `https://jp-gateway.dev/.well-known/pricing`
+- **External Verification:** Live x402 v2 settlement & delivery verified on Base Mainnet (`SettledScout` / x402 Bazaar indexed)
 
 ---
 
-## Why AI Agents Use JP Gateway
+## Endpoints Overview
 
-LLMs routinely hallucinate Japanese public holidays (substitute holidays & Citizens' Holidays), Japanese Qualified Invoice (インボイス制度) tax rounding rules, Japanese postal-to-English shipping formats, and live seismic events. JP Gateway replaces probabilistic guessing with deterministic code and official Japanese primary sources.
+### Free Endpoints (Zero Auth, Zero Payment)
 
-- **Zero Signup / Pay-Per-Call (x402):** Agents pay micro-amounts ($0.02–$0.05 USDC) autonomously per request.
-- **Token-Saver Mode (`?compact=1`):** Append `?compact=1` to any endpoint to strip verbose metadata and cut output tokens by ~70%.
-- **Cryptographic Audit Receipt (`audit_receipt`):** Every response includes UTC/JST timestamps, payload SHA-256, and an HMAC-SHA256 server signature for enterprise audit trails.
-- **Prompt-Injection Boundary:** Explicit `data_boundary` tags isolate raw data from agent instructions.
+| Method & Path | What It Solves |
+|---|---|
+| `GET /free/status` | Live service health, version, and network discovery |
+| `GET /free/wareki` | Deterministic Japanese Era (Reiwa/Heisei/Showa) & fiscal year conversion |
+| `GET /free/business-day` | Exact Japanese national holidays (including substitute holidays) & bank business days |
+
+### Paid Endpoints (x402 v2 — Exact USDC on Base Mainnet `eip155:8453`)
+
+Append `?compact=1` to any endpoint to cut LLM output tokens while keeping core facts and audit receipts.
+
+| Method & Path | Price (USDC) | Primary Source / Capability |
+|---|---|---|
+| `GET /paid/ping` | `$0.01` | x402 v2 payment & HMAC-SHA256 audit-receipt connectivity test |
+| `GET /paid/address/normalize` | `$0.02` | Japanese address to JIS / ISO-3166-2 + English international shipping label |
+| `GET /paid/disaster/latest` | `$0.03` | Live Japan Meteorological Agency (JMA) seismic/earthquake feed |
+| `POST /paid/invoice/verify` | `$0.05` | Deterministic T+13 Qualified Invoice format & 10%/8% tax calculation |
+| `GET /paid/company/search` | `$0.15` | METI gBizINFO corporate search by name & prefecture |
+| `GET /paid/travel/japan-brief` | `$0.15` | Inbound Japan briefing: JMA alerts, stay holidays, Nov 2026 tax-free rules, 50/60Hz |
+| `GET /paid/risk/japan-ops` | `$0.20` | 0-100 prefecture supply-chain risk score (JMA weather, 24h quakes, tsunami, bank calendar) |
+| `POST /paid/trade/jp-check` | `$0.20` | Cross-border EC & Nov 2026 New Tax-Free Refund compliance pack |
+| `GET /paid/company/verify` | `$0.25` | Official METI gBizINFO KYB verification (active/closed status, English address, activity signals) |
+| `GET /paid/company/signals` | `$0.35` | Deep corporate signals: subsidies, public tenders, certifications, EDINET finance, MHLW ESG |
 
 ---
 
-## Quick Connect: Remote MCP (Claude Desktop / Cursor / MCP Clients)
+## Quickstart 1: Connect via Remote MCP (10 Seconds)
 
-Add `jp-gateway` to your MCP client configuration:
+Add to Claude Desktop, Cursor, or any Streamable HTTP MCP client (`examples/mcp-client-config.json`):
 
 ```json
 {
   "mcpServers": {
     "jp-gateway": {
-      "url": "[https://jp-gateway.dev/mcp](https://jp-gateway.dev/mcp)"
+      "url": "https://jp-gateway.dev/mcp"
     }
   }
 }
 ```
 
-### Exposed MCP Tools
-- `jp_wareki_convert` *(Free)* — Western year to Japanese Era (Wareki) & Japanese Fiscal Year (April–March).
-- `jp_business_day_check` *(Free)* — Japanese national holidays, substitute holidays, Citizens' Holidays, Banking Act year-end holidays, and next bank business day.
-- `jp_x402_paid_catalog` *(Free)* — Live pricing and endpoint schemas for paid x402 tools.
-- `jp_disaster_latest` *(Paid x402: $0.03)* — Real-time Japan Meteorological Agency (JMA) earthquake feed.
-- `jp_invoice_verify` *(Paid x402: $0.05)* — Japanese Qualified Invoice validator & consumption tax engine.
-- `jp_address_normalize` *(Paid x402: $0.02)* — Japanese postal code verification & English shipping label formatter.
-
 ---
 
-## HTTP API Endpoints
+## Quickstart 2: Ready-to-Run Autonomous x402 Buyer Kits
 
-### Free Utility Endpoints
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/free/status` | Gateway health, security posture, and active network |
-| `GET` | `/free/wareki?year=2026` | Japanese Era (Reiwa) & Fiscal Year conversion |
-| `GET` | `/free/business-day?date=2026-09-22` | Japanese holiday & bank business day check + next business day |
+Run free dry-runs immediately (no wallet required), or pass `--live` with a Base Mainnet USDC wallet to automate Japanese KYB & operational risk monitoring:
 
-### Paid x402 Endpoints (USDC on Base)
-| Method | Endpoint | Price | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/paid/disaster/latest?limit=5&min_magnitude=3.0` | `$0.03` | Real-time JMA earthquake reports normalized to English JSON with coordinates, Shindo intensity, and supply-chain alert level |
-| `POST` | `/paid/invoice/verify` | `$0.05` | Verifies `T`+13-digit NTA registration check digit, legal fields, and exact 10%/8% tax rounding once per rate |
-| `GET` | `/paid/address/normalize?postal_code=100-0001&street=1-1` | `$0.02` | Verifies Japanese postal code and outputs Kanji, full-width Kana, JIS/ISO-3166-2 codes, and international shipping format |
+```bash
+# 1. Free dry-run (checks live gateway + prints estimated USDC cost)
+npm run kyb:dry
+npm run risk:dry
 
----
+# 2. Live autonomous x402 v2 execution (with hard --max-usd spend cap)
+npm install
+EVM_PRIVATE_KEY=0xYOUR_KEY node examples/jp-kyb-batch.mjs examples/sample-suppliers.csv --live --max-usd=2.0
+EVM_PRIVATE_KEY=0xYOUR_KEY node examples/jp-ops-risk-monitor.mjs --prefectures=Tokyo,Aichi,Osaka --live --max-usd=1.0
+```
 
-## Example: Calling Paid Endpoints with `x402-fetch`
+### Minimal Code Example (`@x402/fetch` v2)
 
-```ts
-import { wrapFetchWithPayment } from "x402-fetch";
+```js
+import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
+import { registerExactEvmScheme } from "@x402/evm/exact/client";
 import { privateKeyToAccount } from "viem/accounts";
 
-const account = privateKeyToAccount(process.env.EVM_PRIVATE_KEY as `0x${string}`);
-const fetchWithPayment = wrapFetchWithPayment(fetch, account);
+const client = new x402Client();
+registerExactEvmScheme(client, { signer: privateKeyToAccount(process.env.EVM_PRIVATE_KEY) });
+const paidFetch = wrapFetchWithPayment(fetch, client);
 
-const res = await fetchWithPayment(
-  "[https://jp-gateway.dev/paid/address/normalize?postal_code=100-0001&street=1-1&compact=1](https://jp-gateway.dev/paid/address/normalize?postal_code=100-0001&street=1-1&compact=1)"
+const res = await paidFetch(
+  "https://jp-gateway.dev/paid/company/verify?corporate_number=1000012010001&compact=1"
 );
 console.log(await res.json());
 ```
 
 ---
 
-## Data Attribution & License
-- Seismic data sourced from the Japan Meteorological Agency (JMA) under the Government of Japan Standard Terms of Use (CC BY 4.0 compatible).
-- Calendar & tax rules implemented from Japanese statutory ordinances (Public Holidays Act, Banking Act Enforcement Order, National Tax Agency Qualified Invoice rules).
+## Primary Sources, Trust & Legal Notice
+
+- **Corporate Data:** Powered by METI gBizINFO (`https://info.gbiz.go.jp/`, PDL 1.0) & MHLW Shokuba-Labo.
+- **Disaster & Weather Data:** Powered by Japan Meteorological Agency (JMA) public feeds.
+- **Policies:** [Terms of Service](https://jp-gateway.dev/terms) · [Privacy Policy](https://jp-gateway.dev/privacy) · [Subprocessors](https://jp-gateway.dev/subprocessors) · [Security Policy](https://jp-gateway.dev/.well-known/security.txt)
+- **Disclaimer:** JP Gateway provides informational public-record structuring and deterministic calculations only. It is not affiliated with the Government of Japan and does not provide legal, tax, or investment advice.

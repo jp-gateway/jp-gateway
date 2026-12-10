@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "jp-gateway": {
+      "url": "https://jp-gateway.dev/mcp"
+    }
+  }
+}

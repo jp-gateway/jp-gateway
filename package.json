@@ -1,24 +1,16 @@
 {
-  "name": "jp-micro-api",
+  "name": "jp-gateway-examples",
+  "version": "1.7.2",
+  "private": true,
   "type": "module",
+  "description": "Ready-to-run x402 v2 & Remote MCP client kits for JP Gateway (https://jp-gateway.dev)",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy --minify",
-    "cf-typegen": "wrangler types --env-interface CloudflareBindings"
+    "kyb:dry": "node examples/jp-kyb-batch.mjs --dry-run",
+    "risk:dry": "node examples/jp-ops-risk-monitor.mjs --dry-run"
   },
   "dependencies": {
-    "@coinbase/x402": "^2.1.0",
-    "@x402/core": "^2.32.0",
-    "@x402/evm": "^2.32.0",
-    "@x402/extensions": "^2.32.0",
-    "@x402/fetch": "^2.32.0",
-    "@x402/hono": "^2.32.0",
-    "hono": "^4.13.16",
-    "viem": "^2.58.8"
-  },
-  "devDependencies": {
-    "wrangler": "^4.110.0"
-  },
-  "description": "Deterministic Japan data & x402 hub: Wareki, business days, JMA quakes, invoices, addresses.",
-  "version": "1.0.0"
+    "@x402/evm": "^2.0.0",
+    "@x402/fetch": "^2.0.0",
+    "viem": "^2.21.0"
+  }
 }
