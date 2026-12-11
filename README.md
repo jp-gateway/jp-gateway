@@ -2,7 +2,7 @@
 
 **Official Japanese Public-Registry & Compliance Data Hub for AI Agents — Pay-Per-Call via x402 v2 (Base Mainnet USDC) & Remote MCP.**
 
-No account signup. No Japanese-language government API application. No API keys. Every paid response includes a cryptographic **HMAC-SHA256 `audit_receipt`** binding the payload to official Japanese primary sources (METI gBizINFO, Japan Meteorological Agency, Japanese statutory calendars & tax rules).
+No account signup. No Japanese-language government API application. No API keys. Every paid response includes a cryptographic **HMAC-SHA256 `audit_receipt`** binding the payload to official Japanese primary sources (METI gBizINFO, MLIT Real Estate Transaction Data, FSA EDINET v2, Japan Meteorological Agency, Japanese statutory calendars & tax rules).
 
 - **Live Gateway:** `https://jp-gateway.dev`
 - **Remote MCP Endpoint:** `https://jp-gateway.dev/mcp` (Streamable HTTP / JSON-RPC 2.0)
@@ -10,7 +10,7 @@ No account signup. No Japanese-language government API application. No API keys.
 - **OpenAPI 3.1 Spec:** `https://jp-gateway.dev/openapi.json`
 - **Agent Skills Discovery:** `https://jp-gateway.dev/skill.md` & `/.well-known/agent-skills/index.json`
 - **Pricing Manifest:** `https://jp-gateway.dev/.well-known/pricing`
-- **External Verification:** Live x402 v2 settlement & delivery verified on Base Mainnet (`SettledScout` / x402 Bazaar indexed)
+- **External Verification:** Live x402 v2 settlement & delivery verified on Base Mainnet (`SettledScout` & `vet402-observatory` / x402 Bazaar indexed)
 
 ---
 
@@ -40,6 +40,8 @@ Append `?compact=1` to any endpoint to cut LLM output tokens while keeping core 
 | `POST /paid/trade/jp-check` | `$0.20` | Cross-border EC & Nov 2026 New Tax-Free Refund compliance pack |
 | `GET /paid/company/verify` | `$0.25` | Official METI gBizINFO KYB verification (active/closed status, English address, activity signals) |
 | `GET /paid/company/signals` | `$0.35` | Deep corporate signals: subsidies, public tenders, certifications, EDINET finance, MHLW ESG |
+| `GET /paid/realestate/jp-market` | `$0.25` | Official MLIT Japan real estate market stats (median/avg JPY, JPY/sqm & tsubo, districts) |
+| `GET /paid/company/filings` | `$0.25` | Official FSA EDINET v2 statutory corporate filings & 5% large-holding radar |
 
 ---
 
@@ -99,3 +101,9 @@ console.log(await res.json());
 - **Disaster & Weather Data:** Powered by Japan Meteorological Agency (JMA) public feeds.
 - **Policies:** [Terms of Service](https://jp-gateway.dev/terms) · [Privacy Policy](https://jp-gateway.dev/privacy) · [Subprocessors](https://jp-gateway.dev/subprocessors) · [Security Policy](https://jp-gateway.dev/.well-known/security.txt)
 - **Disclaimer:** JP Gateway provides informational public-record structuring and deterministic calculations only. It is not affiliated with the Government of Japan and does not provide legal, tax, or investment advice.
+
+
+### Primary Government Data Attribution (v1.8.0)
+
+- **MLIT (Real Estate Market Data):** このサービスは、国土交通省の不動産情報ライブラリのAPI機能を使用していますが、提供情報の最新性、正確性、完全性等が保証されたものではありません ([reinfolib.mlit.go.jp](https://www.reinfolib.mlit.go.jp/) — Independently structured and aggregated by JP Gateway; informational reference only.)
+- **FSA EDINET API v2:** Derived and structured from Financial Services Agency of Japan EDINET filing metadata ([disclosure2.edinet-fsa.go.jp](https://disclosure2.edinet-fsa.go.jp/) — Informational only; not investment advice.)

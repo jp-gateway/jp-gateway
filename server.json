@@ -2,14 +2,14 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.jp-gateway/jp-gateway",
   "title": "JP Gateway",
-  "description": "Zero-hallucination Japan public-data & x402 v2 hub: METI gBizINFO KYB & ESG signals, JMA disaster ops risk, Nov 2026 tax-free & Qualified Invoice checks, English addresses.",
+  "description": "Japan public-data & x402 v2 hub: METI gBizINFO KYB/ESG, MLIT real estate prices, FSA EDINET filings, JMA disaster risk, Nov 2026 tax-free & invoice checks.",
   "websiteUrl": "https://jp-gateway.dev",
   "repository": {
     "url": "https://github.com/jp-gateway/jp-gateway",
     "source": "github",
     "id": "1477619699"
   },
-  "version": "1.7.2",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",
